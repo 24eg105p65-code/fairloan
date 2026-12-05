@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, Suspense } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -24,7 +25,7 @@ interface LoanItem {
 }
 
 function DashboardContent() {
-  const supabase = createClient();
+  const [supabase, setSupabase] = useState<SupabaseClient | null>(null);
   const router = useRouter();
 
   const [userId, setUserId] = useState<string | null>(null);
@@ -32,10 +33,19 @@ function DashboardContent() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setSupabase(createClient());
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
     async function loadDashboard() {
+      const client = supabase ?? createClient();
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await client.auth.getUser();
+
+      if (!active) return;
 
       if (!user) {
         router.push('/login');
@@ -44,17 +54,23 @@ function DashboardContent() {
 
       setUserId(user.id);
 
-      const { data } = await supabase
+      const { data } = await client
         .from('loans')
         .select('*')
         .or(`lender_id.eq.${user.id},borrower_id.eq.${user.id}`)
         .order('created_at', { ascending: false });
+
+      if (!active) return;
 
       setLoans(data || []);
       setLoading(false);
     }
 
     loadDashboard();
+
+    return () => {
+      active = false;
+    };
   }, [router, supabase]);
 
   if (loading) {
