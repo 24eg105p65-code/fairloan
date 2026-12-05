@@ -6,8 +6,6 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 
-export const dynamic = 'force-dynamic';
-
 export default function LoginPage() {
   const [supabase, setSupabase] = useState<SupabaseClient | null>(null);
   const router = useRouter();
