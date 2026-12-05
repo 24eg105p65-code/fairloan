@@ -1,0 +1,1 @@
+export { getSupabaseConfig } from '../../../lib/supabase/config';
