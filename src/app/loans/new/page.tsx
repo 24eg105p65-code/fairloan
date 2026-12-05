@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -29,7 +30,7 @@ function monthsBetweenDates(targetIsoDate: string): number | null {
 }
 
 export default function NewLoanPage() {
-  const supabase = createClient();
+  const [supabase, setSupabase] = useState<SupabaseClient | null>(null);
   const router = useRouter();
 
   const [borrowerName, setBorrowerName] = useState('');
@@ -47,6 +48,10 @@ export default function NewLoanPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setSupabase(createClient());
+  }, []);
 
   useEffect(() => {
     if (!syncDueDateWithDuration) return;
@@ -79,9 +84,11 @@ export default function NewLoanPage() {
     setLoading(true);
 
     try {
+      const client = supabase ?? createClient();
+
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await client.auth.getUser();
       if (!user) {
         router.push('/login');
         return;
@@ -102,7 +109,7 @@ export default function NewLoanPage() {
       const monthsNum = Math.max(1, Math.round(Number(durationMonths) || 1));
       const resolvedDueDate = dueDate || addMonthsToIsoDate(monthsNum);
 
-      const { data, error: insertError } = await supabase
+      const { data, error: insertError } = await client
         .from('loans')
         .insert({
           lender_id: user.id,
@@ -123,7 +130,7 @@ export default function NewLoanPage() {
 
       if (insertError) throw insertError;
 
-      await supabase.from('audit_logs').insert({
+      await client.from('audit_logs').insert({
         loan_id: data.id,
         actor_id: user.id,
         action: 'LOAN_CREATED',
