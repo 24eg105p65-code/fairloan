@@ -1,12 +1,15 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
+
 export default function LoginPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const [supabase, setSupabase] = useState<SupabaseClient | null>(null);
   const router = useRouter();
 
   const [isSignUp, setIsSignUp] = useState(false);
@@ -18,21 +21,27 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    setSupabase(createClient());
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setLoading(true);
 
     try {
+      const client = supabase ?? createClient();
+
       if (isSignUp) {
-        const { data, error: signUpError } = await supabase.auth.signUp({
+        const { data, error: signUpError } = await client.auth.signUp({
           email,
           password,
         });
         if (signUpError) throw signUpError;
 
         if (data.user) {
-          const { error: profileError } = await supabase.from('profiles').insert({
+          const { error: profileError } = await client.from('profiles').insert({
             id: data.user.id,
             full_name: fullName,
             phone: phone.trim(),
@@ -41,7 +50,7 @@ export default function LoginPage() {
           if (profileError) throw profileError;
         }
       } else {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
+        const { error: signInError } = await client.auth.signInWithPassword({
           email,
           password,
         });
