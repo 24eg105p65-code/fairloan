@@ -25,9 +25,9 @@ interface Loan {
 
 function AcceptLoanContent() {
   const { id } = useParams<{ id: string }>();
-  const supabase = createClient();
   const router = useRouter();
 
+  const [supabase, setSupabase] = useState<ReturnType<typeof createClient> | null>(null);
   const [loan, setLoan] = useState<Loan | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -37,20 +37,29 @@ function AcceptLoanContent() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setSupabase(createClient());
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !id) return;
+    let active = true;
+
     async function loadData() {
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await supabase!.auth.getUser();
 
+      if (!active) return;
       setUserId(user?.id ?? null);
       setUserEmail(user?.email ?? null);
 
-      const { data: loanData, error: loanErr } = await supabase
+      const { data: loanData, error: loanErr } = await supabase!
         .from('loans')
         .select('*')
         .eq('id', id)
         .single();
 
+      if (!active) return;
       if (loanErr || !loanData) {
         setError('Loan not found or you need to log in first.');
       } else {
@@ -58,11 +67,15 @@ function AcceptLoanContent() {
       }
       setLoading(false);
     }
+
     loadData();
+    return () => {
+      active = false;
+    };
   }, [id, supabase]);
 
   async function handleAccept() {
-    if (!loan || !userId) return;
+    if (!loan || !userId || !supabase) return;
     setAccepting(true);
     setError('');
 
@@ -93,6 +106,7 @@ function AcceptLoanContent() {
   }
 
   async function handleSwitchAccount() {
+    if (!supabase) return;
     await supabase.auth.signOut();
     router.push('/login');
   }

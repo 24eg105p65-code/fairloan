@@ -59,9 +59,9 @@ function getRemainingMonthsFromDueDate(dueDateStr: string, fallbackMonths: numbe
 
 function LoanLedgerContent() {
   const { id } = useParams<{ id: string }>();
-  const supabase = createClient();
   const router = useRouter();
 
+  const [supabase, setSupabase] = useState<ReturnType<typeof createClient> | null>(null);
   const [loan, setLoan] = useState<Loan | null>(null);
   const [lenderUpi, setLenderUpi] = useState<string | null>(null);
   const [repayments, setRepayments] = useState<Repayment[]>([]);
@@ -77,7 +77,12 @@ function LoanLedgerContent() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  useEffect(() => {
+    setSupabase(createClient());
+  }, []);
+
   const loadLedger = useCallback(async () => {
+    if (!supabase || !id) return;
     setError('');
     const {
       data: { user },
@@ -166,7 +171,7 @@ function LoanLedgerContent() {
   // 2. Submit Repayment Proof
   async function handleSubmitRepayment(e: React.FormEvent) {
     e.preventDefault();
-    if (!loan || !userId) return;
+    if (!loan || !userId || !supabase) return;
     setError('');
     setSuccessMsg('');
 
@@ -226,7 +231,7 @@ function LoanLedgerContent() {
 
   // 3. Lender Verify / Reject Repayment
   async function handleVerify(repayment: Repayment, newStatus: 'VERIFIED' | 'REJECTED') {
-    if (!loan || !userId) return;
+    if (!loan || !userId || !supabase) return;
     setError('');
 
     const schedule = calculateLoanSchedule({
